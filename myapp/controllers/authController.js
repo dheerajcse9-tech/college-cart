@@ -32,9 +32,15 @@ exports.googleAuth = async (req, res) => {
         const { credential } = req.body;
         if (!credential) return res.status(400).json({ message: "No credential provided" });
 
+        const googleClientId = process.env.GOOGLE_CLIENT_ID;
+        if (!googleClientId) {
+            console.error("❌ GOOGLE_CLIENT_ID not set in .env");
+            return res.status(500).json({ message: "Google authentication not configured" });
+        }
+
         const ticket = await client.verifyIdToken({
             idToken: credential,
-            audience: process.env.GOOGLE_CLIENT_ID
+            audience: googleClientId
         });
 
         const { sub: googleId, email, name, email_verified } = ticket.getPayload();
@@ -68,8 +74,17 @@ exports.googleAuth = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Google auth error:", error);
-        res.status(401).json({ message: "Google sign-in failed. Please try again." });
+        console.error("❌ Google auth error:", error.message || error);
+        console.error("❌ Full error:", error);
+        
+        // More specific error messages
+        if (error.message.includes("ENOTFOUND") || error.message.includes("connect ECONNREFUSED")) {
+            res.status(500).json({ message: "⚠️ Database connection failed. Server is unavailable." });
+        } else if (error.code === 11000) {
+            res.status(400).json({ message: "⚠️ An account with this email already exists." });
+        } else {
+            res.status(401).json({ message: `⚠️ Sign-in error: ${error.message}` });
+        }
     }
 };
 

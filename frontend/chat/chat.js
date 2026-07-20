@@ -7,9 +7,10 @@ const productId   = params.get("product");
 
 if (!otherUserId || !productId) window.location.href = "../messages/messages.html";
 
-let pollInterval     = null;
-let lastMessageCount = 0;
-let dealRequest      = null; // current purchase request state
+let pollInterval       = null;
+let lastMessageCount   = 0;
+let dealRequest        = null; // current purchase request state
+let lastDealStatus     = null; // track deal status to prevent unnecessary re-renders
 
 // ── INIT ───────────────────────────────────────────
 async function init() {
@@ -50,7 +51,19 @@ async function loadDealStatus() {
 
         dealRequest = data;
         renderDealBar(data);
-        renderInputArea(data);
+        
+        // Only re-render input area if deal status changed
+        const currentStatus = JSON.stringify({
+            status: data.status,
+            isSeller: data.isSeller,
+            sellerConfirmed: data.sellerConfirmed,
+            buyerConfirmed: data.buyerConfirmed
+        });
+        
+        if (currentStatus !== lastDealStatus) {
+            lastDealStatus = currentStatus;
+            renderInputArea(data);
+        }
     } catch (e) {}
 }
 
@@ -110,12 +123,23 @@ function renderInputArea(d) {
     }
 
     // approved / chatting / seller_confirmed / buyer_confirmed — chat is open
+    // Check if textarea already exists to preserve draft message
+    const existingInput = inputArea.querySelector("#msgInput");
+    const draftValue = existingInput ? existingInput.value : "";
+    
     inputArea.innerHTML = `
         <div class="input-row">
             <textarea id="msgInput" placeholder="Type a message..." rows="1"></textarea>
             <button id="sendBtn" onclick="sendMessage()">Send</button>
         </div>
     `;
+    
+    // Restore draft if exists
+    if (draftValue) {
+        const newInput = document.getElementById("msgInput");
+        newInput.value = draftValue;
+        autoResize(newInput);
+    }
 
     document.getElementById("msgInput").addEventListener("input", function() { autoResize(this); });
     document.getElementById("msgInput").addEventListener("keydown", function(e) {

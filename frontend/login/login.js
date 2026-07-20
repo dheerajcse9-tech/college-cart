@@ -43,6 +43,7 @@ async function handleGoogleLogin(response) {
         }
 
     } catch (err) {
-        message.innerHTML = "<p class='error'>Sign-in failed. Please try again.</p>";
+        console.error("❌ Login error:", err);
+        message.innerHTML = `<p class='error'>Sign-in failed. ${err.message || 'Please try again.'}</p>`;
     }
 }
